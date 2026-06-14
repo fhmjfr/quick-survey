@@ -1,0 +1,346 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>📋 Quick Survey for You!</title>
+<script src="https://cdn.jsdelivr.net/npm/@emailjs/browser@4/dist/email.min.js"></script>
+<style>
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  html, body {
+    min-height: 100vh;
+    font-family: 'Georgia', serif;
+    background: linear-gradient(135deg, #fff0f5 0%, #fdf6ff 50%, #f0f4ff 100%);
+    display: flex; align-items: center; justify-content: center;
+  }
+  #app {
+    width: 100%; max-width: 420px;
+    min-height: 100vh;
+    display: flex; align-items: center; justify-content: center;
+    padding: 32px 16px;
+    position: relative;
+  }
+  .screen { display: none; width: 100%; text-align: center; animation: fadeIn 0.5s ease; }
+  .screen.active { display: block; }
+  @keyframes fadeIn { from { opacity:0; transform: translateY(16px); } to { opacity:1; transform:translateY(0); } }
+  .card {
+    background: rgba(255,255,255,0.9);
+    border-radius: 28px;
+    padding: 36px 28px;
+    border: 1.5px solid rgba(255,182,213,0.4);
+    box-shadow: 0 8px 32px rgba(200,130,200,0.1);
+  }
+  .emoji-big { font-size: 56px; margin-bottom: 14px; display: block; }
+  h1 { font-size: 26px; color: #c2547a; font-weight: 700; margin-bottom: 10px; }
+  h2 { font-size: 20px; color: #9b6ab5; font-weight: 600; margin-bottom: 10px; }
+  p { font-size: 15px; color: #9a7baa; line-height: 1.6; margin-bottom: 22px; }
+  .question-lbl { font-size: 17px; color: #9b6ab5; font-weight: 600; margin-bottom: 20px; line-height: 1.4; }
+  .btn-primary {
+    display: block; width: 100%;
+    background: linear-gradient(135deg, #f472b6, #c084fc);
+    color: white; border: none; border-radius: 50px;
+    padding: 15px 24px; font-size: 15px; font-weight: 600;
+    cursor: pointer; transition: transform 0.15s, opacity 0.15s;
+    font-family: inherit;
+  }
+  .btn-primary:hover { transform: scale(1.03); opacity: 0.92; }
+  .btn-primary:active { transform: scale(0.97); }
+  .btn-primary:disabled { opacity: 0.6; cursor: default; transform: none; }
+  .yn-row { display: flex; justify-content: space-between; gap: 12px; margin-bottom: 22px; }
+  .btn-yes {
+    flex: 1;
+    background: linear-gradient(135deg, #f472b6, #c084fc);
+    color: white; border: none; border-radius: 50px;
+    padding: 14px 10px; font-size: 15px; font-weight: 600;
+    cursor: pointer; transition: transform 0.15s; font-family: inherit;
+  }
+  .btn-yes:hover { transform: scale(1.05); }
+  .btn-no {
+    position: fixed;
+    background: rgba(255,255,255,0.9);
+    color: #b08acd; border: 1.5px solid #e8c8f5;
+    border-radius: 50px;
+    padding: 14px 18px; font-size: 15px; font-weight: 500;
+    cursor: pointer; font-family: inherit;
+    width: 140px; z-index: 999;
+    user-select: none;
+    transition: left 0.15s ease, top 0.15s ease;
+  }
+  .date-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-bottom: 22px; }
+  .opt-btn {
+    background: rgba(255,255,255,0.9);
+    border: 1.5px solid #e8c8f5;
+    border-radius: 16px; padding: 14px 8px;
+    font-size: 13px; color: #9b6ab5; cursor: pointer;
+    transition: all 0.2s; font-family: inherit; text-align: center;
+    line-height: 1.4;
+  }
+  .opt-btn:hover, .opt-btn.selected {
+    background: linear-gradient(135deg, #fce7f3, #ede9fe);
+    border-color: #d8b4fe; color: #7e22ce; transform: scale(1.03);
+  }
+  .opt-btn.selected { border-color: #c084fc; font-weight: 600; }
+  input[type="text"] {
+    width: 100%; padding: 14px 18px;
+    border: 1.5px solid #e8c8f5; border-radius: 50px;
+    font-size: 14px; color: #7e4b8b; background: rgba(255,255,255,0.9);
+    outline: none; margin-bottom: 20px; font-family: inherit;
+  }
+  input[type="text"]:focus { border-color: #c084fc; }
+  .summary-row {
+    display: flex; align-items: flex-start; gap: 12px;
+    padding: 12px 16px; background: rgba(255,240,250,0.7);
+    border-radius: 16px; margin-bottom: 10px; text-align: left;
+  }
+  .summary-emoji { font-size: 22px; flex-shrink: 0; }
+  .summary-label { font-size: 11px; color: #b08acd; text-transform: uppercase; letter-spacing: 0.6px; }
+  .summary-val { font-size: 15px; color: #7e22ce; font-weight: 600; margin-top: 3px; }
+  .confetti-wrap { font-size: 42px; margin-bottom: 10px; animation: bounce 0.6s infinite alternate; display: block; }
+  @keyframes bounce { from { transform: translateY(0); } to { transform: translateY(-10px); } }
+  .step-dots { display: flex; justify-content: center; gap: 7px; margin-top: 22px; }
+  .dot { width: 8px; height: 8px; border-radius: 50%; background: #f0d6ff; transition: background 0.3s; }
+  .dot.on { background: #c084fc; }
+  .toast {
+    position: fixed; bottom: 30px; left: 50%; transform: translateX(-50%);
+    background: #7e22ce; color: white; padding: 12px 24px;
+    border-radius: 50px; font-size: 14px; font-family: Georgia, serif;
+    opacity: 0; transition: opacity 0.3s; pointer-events: none; z-index: 9999;
+    white-space: nowrap;
+  }
+  .toast.show { opacity: 1; }
+</style>
+</head>
+<body>
+<div id="app">
+
+  <!-- Step 1: Intro -->
+  <div class="screen active" id="s1">
+    <div class="card">
+      <span class="emoji-big">👋</span>
+      <h1>Hey there!</h1>
+      <p>I've been wanting to tell you something for a while now... but I'm a bit shy. 🙈</p>
+      <button class="btn-primary" onclick="go(2)">What is it? →</button>
+    </div>
+    <div class="step-dots" id="d1"></div>
+  </div>
+
+  <!-- Step 2: The Question -->
+  <div class="screen" id="s2">
+    <div class="card">
+      <span class="emoji-big">🌸</span>
+      <h2>Will you go out with me?</h2>
+      <p>I promise to buy you snacks 😊</p>
+      <div class="yn-row">
+        <button class="btn-yes" onclick="go(3)">Yes 💕</button>
+        <button class="btn-no" id="noBtn" onmouseenter="dodgeNo()" onclick="dodgeNo()">Surely not? 🙈</button>
+      </div>
+    </div>
+    <div class="step-dots" id="d2"></div>
+  </div>
+
+  <!-- Step 3: Happy reaction -->
+  <div class="screen" id="s3">
+    <div class="card">
+      <span class="confetti-wrap">🎉</span>
+      <h1 style="font-size:30px;">YAAAAY!!!</h1>
+      <p style="font-size:16px; font-weight:600; color:#9b6ab5; margin-bottom:8px;">You just made me the happiest person alive!</p>
+      <p>It's a date! 🎉🎉🎉🎉🎉</p>
+      <button class="btn-primary" onclick="go(4)">Pick our date →</button>
+    </div>
+    <div class="step-dots" id="d3"></div>
+  </div>
+
+  <!-- Step 4: Date type -->
+  <div class="screen" id="s4">
+    <div class="card">
+      <span class="emoji-big">💌</span>
+      <p class="question-lbl">What kind of date? Pick something you'd enjoy!</p>
+      <div class="date-grid">
+        <button class="opt-btn" onclick="pick(this,'dateType','☕ Coffee Date')">☕<br>Coffee Date</button>
+        <button class="opt-btn" onclick="pick(this,'dateType','🍽️ Dinner Date')">🍽️<br>Dinner Date</button>
+        <button class="opt-btn" onclick="pick(this,'dateType','🎬 Movie Night')">🎬<br>Movie Night</button>
+        <button class="opt-btn" onclick="pick(this,'dateType','🖼️ Museum/Gallery')">🖼️<br>Museum/Gallery</button>
+        <button class="opt-btn" onclick="pick(this,'dateType','🌳 Nature Walk')">🌳<br>Nature Walk</button>
+        <button class="opt-btn" onclick="pick(this,'dateType','🎮 Gaming Session')">🎮<br>Gaming Session</button>
+      </div>
+      <button class="btn-primary" onclick="nextIf('dateType',5)">Next →</button>
+    </div>
+    <div class="step-dots" id="d4"></div>
+  </div>
+
+  <!-- Step 5: Location -->
+  <div class="screen" id="s5">
+    <div class="card">
+      <span class="emoji-big">📍</span>
+      <p class="question-lbl">How can I reach you? Share your location 🗺️</p>
+      <input type="text" id="locationInput" placeholder="Your address or pickup location..." />
+      <button class="btn-primary" onclick="shareLocation()">Share location 💌</button>
+    </div>
+    <div class="step-dots" id="d5"></div>
+  </div>
+
+  <!-- Step 6: Where to go -->
+  <div class="screen" id="s6">
+    <div class="card">
+      <span class="emoji-big">🗺️</span>
+      <p class="question-lbl">Where should we go? Let's pick the perfect spot!</p>
+      <div class="date-grid" style="margin-bottom:22px;">
+        <button class="opt-btn" style="padding:22px 8px;" onclick="pick(this,'locChoice','🎲 Surprise me!')">🎲<br>Surprise me!</button>
+        <button class="opt-btn" style="padding:22px 8px;" onclick="pick(this,'locChoice','🤝 We\'ll decide together')">🤝<br>We'll decide together</button>
+      </div>
+      <button class="btn-primary" onclick="nextIf('locChoice',7)">Next →</button>
+    </div>
+    <div class="step-dots" id="d6"></div>
+  </div>
+
+  <!-- Step 7: Summary -->
+  <div class="screen" id="s7">
+    <div class="card">
+      <span class="emoji-big">✅</span>
+      <h1>Perfect!</h1>
+      <p style="margin-bottom:18px;">Here's what we've got lined up 💕</p>
+      <div class="summary-row">
+        <span class="summary-emoji">💌</span>
+        <div><div class="summary-label">Date Type</div><div class="summary-val" id="sumDateType"></div></div>
+      </div>
+      <div class="summary-row">
+        <span class="summary-emoji">📍</span>
+        <div><div class="summary-label">Pick you up at</div><div class="summary-val" id="sumPickup"></div></div>
+      </div>
+      <div class="summary-row">
+        <span class="summary-emoji">🗺️</span>
+        <div><div class="summary-label">Location choice</div><div class="summary-val" id="sumLocChoice"></div></div>
+      </div>
+      <button class="btn-primary" id="sendBtn" style="margin-top:16px; font-size:13px;" onclick="sendEmail()">
+        I'll reach out to you soon! Can't wait for our date! ☕
+      </button>
+    </div>
+  </div>
+
+</div>
+
+<div class="toast" id="toast"></div>
+
+<script>
+  // ─────────────────────────────────────────────
+  // ✏️  FILL IN YOUR EMAILJS DETAILS BELOW
+  // ─────────────────────────────────────────────
+  const EMAILJS_PUBLIC_KEY   = "xJr97dZ8aT_PQwrr6";
+  const EMAILJS_SERVICE_ID   = "service_g6lqgwf";
+  const EMAILJS_TEMPLATE_ID  = "template_0z9w03i";
+  // ─────────────────────────────────────────────
+
+  emailjs.init({ publicKey: EMAILJS_PUBLIC_KEY });
+
+  const state = { dateType: '', locChoice: '', pickup: '' };
+  const TOTAL = 7;
+
+  function renderDots(id, current) {
+    const wrap = document.getElementById('d' + id);
+    if (!wrap) return;
+    wrap.innerHTML = '';
+    for (let i = 1; i <= TOTAL; i++) {
+      const d = document.createElement('div');
+      d.className = 'dot' + (i === current ? ' on' : '');
+      wrap.appendChild(d);
+    }
+  }
+
+  function go(n) {
+    document.querySelectorAll('.screen').forEach(s => s.classList.remove('active'));
+    const el = document.getElementById('s' + n);
+    if (el) { el.classList.add('active'); renderDots(n, n); }
+    if (n === 7) fillSummary();
+    if (n === 2) positionNoBtn();
+  }
+
+  function positionNoBtn() {
+    const btn = document.getElementById('noBtn');
+    const app = document.getElementById('app');
+    const r = app.getBoundingClientRect();
+    btn.style.left = (r.left + r.width * 0.52) + 'px';
+    btn.style.top  = (r.top  + r.height * 0.65) + 'px';
+  }
+
+  function dodgeNo() {
+    const btn = document.getElementById('noBtn');
+    const bw = btn.offsetWidth || 140, bh = btn.offsetHeight || 48;
+    const pad = 20;
+    const maxX = window.innerWidth  - bw - pad;
+    const maxY = window.innerHeight - bh - pad;
+    btn.style.left = (pad + Math.random() * (maxX - pad)) + 'px';
+    btn.style.top  = (pad + Math.random() * (maxY - pad)) + 'px';
+  }
+
+  function pick(el, key, val) {
+    state[key] = val;
+    const grid = el.closest('.date-grid');
+    if (grid) grid.querySelectorAll('.opt-btn').forEach(b => b.classList.remove('selected'));
+    el.classList.add('selected');
+  }
+
+  function nextIf(key, next) {
+    if (!state[key]) { shake(); return; }
+    go(next);
+  }
+
+  function shareLocation() {
+    const v = document.getElementById('locationInput').value.trim();
+    state.pickup = v || 'Not shared';
+    go(6);
+  }
+
+  function fillSummary() {
+    document.getElementById('sumDateType').textContent  = state.dateType  || '—';
+    document.getElementById('sumPickup').textContent    = state.pickup    || '—';
+    document.getElementById('sumLocChoice').textContent = state.locChoice || '—';
+  }
+
+  function sendEmail() {
+    const btn = document.getElementById('sendBtn');
+    btn.disabled = true;
+    btn.textContent = 'Sending... 💌';
+
+    const params = {
+      date_type:   state.dateType,
+      pickup:      state.pickup,
+      loc_choice:  state.locChoice,
+      submitted_at: new Date().toLocaleString()
+    };
+
+    emailjs.send(EMAILJS_SERVICE_ID, EMAILJS_TEMPLATE_ID, params)
+      .then(() => {
+        btn.textContent = 'Sent! 💕 Talk soon~';
+        showToast('Your answer is on its way! 💌');
+      })
+      .catch((err) => {
+        btn.disabled = false;
+        btn.textContent = "I'll reach out to you soon! Can't wait for our date! ☕";
+        showToast('Oops, something went wrong. Check your EmailJS keys 🙈');
+        console.error('EmailJS error:', err);
+      });
+  }
+
+  function shake() {
+    const card = document.querySelector('.screen.active .card');
+    if (!card) return;
+    card.style.transition = 'transform 0.08s';
+    card.style.transform = 'translateX(-8px)';
+    setTimeout(() => card.style.transform = 'translateX(8px)', 80);
+    setTimeout(() => card.style.transform = 'translateX(-5px)', 160);
+    setTimeout(() => card.style.transform = 'translateX(0)', 240);
+  }
+
+  function showToast(msg) {
+    const t = document.getElementById('toast');
+    t.textContent = msg; t.classList.add('show');
+    setTimeout(() => t.classList.remove('show'), 3500);
+  }
+
+  renderDots(1, 1);
+  window.addEventListener('resize', () => {
+    if (document.getElementById('s2').classList.contains('active')) positionNoBtn();
+  });
+</script>
+</body>
+</html>
